@@ -1,0 +1,74 @@
+{
+  "integrity_checks": {
+    "books_count": 66,
+    "verses_count": 31104,
+    "questions_count": 10416,
+    "quarantine_count": 179,
+    "total_accounted": 10595,
+    "empty_verse_text_on_exact": 0,
+    "bad_answer_alignment": 0
+  },
+  "books_covered_out_of_66": 66,
+  "by_question_type": {
+    "multi_select": 735,
+    "single_choice": 9341,
+    "true_false": 340
+  },
+  "by_testament": {
+    "General": 117,
+    "New Testament": 6647,
+    "Old Testament": 3652
+  },
+  "by_quote_precision": {
+    "exact": 10299,
+    "general": 117
+  },
+  "by_option_count": {
+    "2": 362,
+    "3": 771,
+    "4": 8557,
+    "5": 403,
+    "6": 216,
+    "7": 13,
+    "8": 64,
+    "9": 3,
+    "10": 16,
+    "11": 2,
+    "12": 3,
+    "13": 4,
+    "14": 2
+  },
+  "by_category": {
+    "Gospels": 2440,
+    "Pentateuch": 2098,
+    "Pauline Epistles": 1911,
+    "Acts": 1063,
+    "History": 890,
+    "Revelation": 656,
+    "General Epistles": 577,
+    "Minor Prophets": 397,
+    "Poetry & Wisdom": 143,
+    "Major Prophets": 124,
+    "General Bible": 117
+  },
+  "four_opt_answer_position_dist": {
+    "0": 1962,
+    "1": 2205,
+    "2": 2176,
+    "3": 2162
+  },
+  "repairs_applied": {
+    "fixed_question_text": 787,
+    "updated_ref": 3704,
+    "pinpointed_verse": 4363,
+    "fixed_answer": 2822,
+    "fixed_options": 426,
+    "fixed_excel_error": 74
+  },
+  "quarantine_by_stage": {
+    "stage3_dedup": 16,
+    "stage4_verify": 160,
+    "stage5_post_dedup": 1,
+    "stage5_validation": 2
+  }
+}

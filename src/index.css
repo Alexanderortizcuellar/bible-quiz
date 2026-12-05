@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #faf7f2;
+    color: #1c1917;
+    min-height: 100vh;
+  }
+
+  .dark body {
+    background-color: #0b0f19;
+    color: #f3f0ea;
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: translateY(8px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes heartBreak {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.35); }
+  100% { transform: scale(0.9); opacity: 0.35; }
+}
+
+.animate-shake {
+  animation: shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-pop {
+  animation: popIn 0.22s ease-out both;
+}
+
+.animate-heart-break {
+  animation: heartBreak 0.4s ease-out both;
+}
+
+/* Subtle warm manuscript radial glow */
+.bg-manuscript-glow {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(217, 155, 48, 0.12), transparent 65%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(180, 120, 40, 0.06), transparent 60%);
+}
+
+.dark .bg-manuscript-glow {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(217, 155, 48, 0.14), transparent 65%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(56, 86, 168, 0.14), transparent 60%);
+}
