@@ -17,23 +17,31 @@ import type {
   AnsweredItem,
   BookMeta,
   CompactQuestion,
+  Language,
   SessionConfig,
   ShuffledQuestion,
 } from '../types'
 import {
   calculatePoints,
-  getModeLabel,
   isSelectionCorrect,
   prepareShuffledQuestion,
 } from '../lib/quizEngine'
+import { getBookName, getModeLabelI18n, STRINGS } from '../lib/i18n'
 import { playCorrect, playTick, playWrong } from '../lib/sound'
 
 interface QuizArenaProps {
+  lang: Language
   config: SessionConfig
   queue: CompactQuestion[]
   bookMap: Map<number, BookMeta>
   soundEnabled: boolean
-  onFinish: (answered: AnsweredItem[], score: number, bestStreak: number, durationSec: number, endReason: string) => void
+  onFinish: (
+    answered: AnsweredItem[],
+    score: number,
+    bestStreak: number,
+    durationSec: number,
+    endReason: string
+  ) => void
   onQuit: () => void
 }
 
@@ -45,6 +53,7 @@ function formatClock(sec: number): string {
 }
 
 export function QuizArena({
+  lang,
   config,
   queue,
   bookMap,
@@ -52,6 +61,7 @@ export function QuizArena({
   onFinish,
   onQuit,
 }: QuizArenaProps) {
+  const s = STRINGS[lang]
   const [cursor, setCursor] = useState(0)
   const [current, setCurrent] = useState<ShuffledQuestion>(() =>
     prepareShuffledQuestion(queue[0])
@@ -74,7 +84,6 @@ export function QuizArena({
   const questionStartRef = useRef(Date.now())
   const finishedRef = useRef(false)
 
-  // Keep latest state in refs for clean timer callback
   const latestRef = useRef({ answered, score, bestStreak })
   latestRef.current = { answered, score, bestStreak }
 
@@ -93,7 +102,6 @@ export function QuizArena({
     [onFinish]
   )
 
-  // Countdown timer for Timed Mode
   useEffect(() => {
     if (config.mode !== 'timed') return
     const endAt = sessionStartRef.current + config.durationSec * 1000
@@ -113,31 +121,29 @@ export function QuizArena({
       if (remMs <= 0) {
         window.clearInterval(interval)
         const { answered: ans, score: sc, bestStreak: bs } = latestRef.current
-        triggerFinish(ans, sc, bs, "Time's up!")
+        triggerFinish(ans, sc, bs, s.timesUp)
       }
     }, 100)
 
     return () => window.clearInterval(interval)
-  }, [config.mode, config.durationSec, soundEnabled, triggerFinish])
+  }, [config.mode, config.durationSec, soundEnabled, triggerFinish, s.timesUp])
 
   const isMulti = current.source.t === 1
 
   const advanceToNext = useCallback(() => {
     if (finishedRef.current) return
 
-    // Survival check: did we hit maxMistakes?
     if (config.mode === 'survival' && mistakes >= config.maxMistakes) {
-      triggerFinish(answered, score, bestStreak, 'Out of lives!')
+      triggerFinish(answered, score, bestStreak, s.outOfLives)
       return
     }
 
-    // Practice finite count check
     if (
       config.mode === 'practice' &&
       config.practiceCount > 0 &&
       answered.length >= config.practiceCount
     ) {
-      triggerFinish(answered, score, bestStreak, 'Practice complete!')
+      triggerFinish(answered, score, bestStreak, s.practiceComplete)
       return
     }
 
@@ -158,6 +164,8 @@ export function QuizArena({
     cursor,
     mistakes,
     queue,
+    s.outOfLives,
+    s.practiceComplete,
     score,
     triggerFinish,
   ])
@@ -199,14 +207,10 @@ export function QuizArena({
         setShakeCard(true)
         window.setTimeout(() => setShakeCard(false), 400)
       }
-
-      // Auto-finish Survival after a brief pause so user sees the final verse/correction?
-      // Better: let user see the correction and click "View Results" (or Enter)!
     },
     [answered, bestStreak, current, mistakes, score, soundEnabled, streak, submitted]
   )
 
-  // Auto-advance timer in Timed Mode if enabled
   useEffect(() => {
     if (
       !submitted ||
@@ -237,7 +241,6 @@ export function QuizArena({
     [isMulti, submitAnswer, submitted]
   )
 
-  // Keyboard shortcuts: 1-9 select options, Enter/Space submits or advances
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -298,7 +301,6 @@ export function QuizArena({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-          {/* Left: Mode status (Clock / Hearts / Practice progress) */}
           <div className="flex items-center gap-3">
             {config.mode === 'timed' && (
               <div
@@ -316,7 +318,7 @@ export function QuizArena({
             )}
 
             {config.mode === 'survival' && (
-              <div className="flex items-center gap-1.5" title="Lives remaining">
+              <div className="flex items-center gap-1.5">
                 {Array.from({ length: config.maxMistakes }).map((_, idx) => {
                   const alive = idx < config.maxMistakes - mistakes
                   return (
@@ -335,19 +337,18 @@ export function QuizArena({
 
             {config.mode === 'practice' && (
               <span className="rounded-xl bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-                {getModeLabel(config)}
+                {getModeLabelI18n(config, lang)}
               </span>
             )}
 
             <span className="text-xs font-semibold text-stone-500 dark:text-slate-400">
-              Q {answered.length + (submitted ? 0 : 1)}
+              {s.qShort} {answered.length + (submitted ? 0 : 1)}
               {config.mode === 'practice' && config.practiceCount > 0
                 ? ` / ${config.practiceCount}`
                 : ''}
             </span>
           </div>
 
-          {/* Right: Score + Streak + End/Quit */}
           <div className="flex items-center gap-3">
             {streak >= 2 && (
               <div className="flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
@@ -358,7 +359,7 @@ export function QuizArena({
 
             <div className="text-right">
               <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-slate-500">
-                Score
+                {s.score}
               </div>
               <div className="text-sm font-extrabold tabular-nums text-stone-900 dark:text-white">
                 {score.toLocaleString()}
@@ -368,16 +369,16 @@ export function QuizArena({
             {config.mode === 'practice' && answered.length > 0 ? (
               <button
                 type="button"
-                onClick={() => triggerFinish(answered, score, bestStreak, 'Practice session ended')}
+                onClick={() => triggerFinish(answered, score, bestStreak, s.practiceEnded)}
                 className="rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                Finish
+                {s.finish}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onQuit}
-                title="Exit session"
+                title={s.exitSession}
                 className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 text-stone-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:text-slate-400 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
               >
                 <LogOut className="h-4 w-4" />
@@ -394,22 +395,21 @@ export function QuizArena({
           shakeCard ? 'animate-shake' : ''
         }`}
       >
-        {/* Question Metadata Row */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 dark:bg-slate-800 dark:text-slate-300">
               <BookOpen className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              {bookMeta ? `${bookMeta.name}` : 'General Bible'}
+              {bookMeta ? getBookName(bookMeta, lang) : s.generalBible}
             </span>
             {isMulti && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                 <CheckSquare className="h-3.5 w-3.5" />
-                Select all that apply ({current.correctIndices.length})
+                {s.selectAllApply(current.correctIndices.length)}
               </span>
             )}
             {current.source.t === 2 && (
               <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-                True / False
+                {s.trueFalse}
               </span>
             )}
           </div>
@@ -421,17 +421,15 @@ export function QuizArena({
               className="inline-flex items-center gap-1 text-xs font-semibold text-stone-400 hover:text-stone-700 dark:text-slate-500 dark:hover:text-slate-300"
             >
               <SkipForward className="h-3.5 w-3.5" />
-              Skip
+              {s.skip}
             </button>
           )}
         </div>
 
-        {/* Question Prompt */}
         <h2 className="font-display text-xl font-semibold leading-snug text-stone-900 sm:text-2xl dark:text-stone-50">
           {current.source.q}
         </h2>
 
-        {/* Options List */}
         <div
           className={`mt-6 grid gap-3 ${
             current.options.length === 2 ? 'sm:grid-cols-2' : 'grid-cols-1'
@@ -471,7 +469,6 @@ export function QuizArena({
                 onClick={() => handleOptionClick(idx)}
                 className={`group flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${cardStyle}`}
               >
-                {/* Key badge / checkbox / status icon */}
                 <div className="flex shrink-0 items-center justify-center">
                   {submitted ? (
                     isRightOption ? (
@@ -506,7 +503,7 @@ export function QuizArena({
 
                 {submitted && isRightOption && !isChosen && (
                   <span className="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                    Correct
+                    {s.correctBadge}
                   </span>
                 )}
               </button>
@@ -514,11 +511,10 @@ export function QuizArena({
           })}
         </div>
 
-        {/* Multi-select submit button */}
         {isMulti && !submitted && (
           <div className="mt-5 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-stone-500 dark:text-slate-400">
-              {selected.length} selected · press Enter to submit
+              {s.selectedCountHint(selected.length)}
             </span>
             <button
               type="button"
@@ -526,13 +522,12 @@ export function QuizArena({
               onClick={() => submitAnswer(selected)}
               className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-500 dark:text-slate-950"
             >
-              Submit Answer
+              {s.submitAnswer}
               <Check className="h-4 w-4" />
             </button>
           </div>
         )}
 
-        {/* Post-Answer Feedback & ESV Scripture Proof */}
         {submitted && (
           <div className="animate-pop mt-6 space-y-4 border-t border-stone-100 pt-5 dark:border-slate-800">
             <div
@@ -551,18 +546,18 @@ export function QuizArena({
                         : 'text-rose-800 dark:text-rose-300'
                     }`}
                   >
-                    {lastCorrect ? 'Correct!' : 'Not quite'}
+                    {lastCorrect ? s.correctFeedback : s.wrongFeedback}
                   </span>
                   {lastCorrect && answered.length > 0 && (
                     <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                      +{answered[answered.length - 1].pointsEarned} pts
+                      +{answered[answered.length - 1].pointsEarned} {s.pts}
                     </span>
                   )}
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold text-amber-800 shadow-2xs dark:bg-slate-900 dark:text-amber-300">
                   <BookOpen className="h-3 w-3" />
                   {current.source.r}
-                  {current.source.v ? ' (ESV)' : ''}
+                  {current.source.v ? ` (${s.bibleVersion})` : ''}
                 </span>
               </div>
 
@@ -581,11 +576,11 @@ export function QuizArena({
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-900 dark:text-slate-400 dark:hover:text-white"
                 >
                   <Pause className="h-3.5 w-3.5" />
-                  Pause auto-advance to read verse
+                  {s.pauseAutoAdvance}
                 </button>
               ) : (
                 <span className="text-xs text-stone-400 dark:text-slate-500">
-                  Press Enter or Space to continue
+                  {s.pressEnterHint}
                 </span>
               )}
 
@@ -594,7 +589,7 @@ export function QuizArena({
                 onClick={advanceToNext}
                 className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
               >
-                {isRunOverAfterThis ? 'View Results' : 'Next Question'}
+                {isRunOverAfterThis ? s.viewResults : s.nextQuestion}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

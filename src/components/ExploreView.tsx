@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react'
 import { BookOpen, Eye, EyeOff, Search, X } from 'lucide-react'
-import type { CompactQuestion, QuizMeta } from '../types'
+import type { CompactQuestion, Language, QuizMeta } from '../types'
+import { getBookName, STRINGS } from '../lib/i18n'
 
 interface ExploreViewProps {
+  lang: Language
   meta: QuizMeta
   questions: CompactQuestion[] | null
 }
 
 const PAGE_SIZE = 30
 
-export function ExploreView({ meta, questions }: ExploreViewProps) {
+export function ExploreView({ lang, meta, questions }: ExploreViewProps) {
+  const s = STRINGS[lang]
   const [query, setQuery] = useState('')
-  const [bookFilter, setBookFilter] = useState<number>(-1) // -1=all, 0=General, 1..66=book
-  const [typeFilter, setTypeFilter] = useState<number>(-1) // -1=all, 0=single, 1=multi, 2=tf
+  const [bookFilter, setBookFilter] = useState<number>(-1)
+  const [typeFilter, setTypeFilter] = useState<number>(-1)
   const [showAllAnswers, setShowAllAnswers] = useState(true)
   const [revealedIds, setRevealedIds] = useState<Set<number>>(new Set())
   const [page, setPage] = useState(0)
@@ -49,14 +52,13 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <div>
         <h1 className="font-display text-3xl font-semibold text-stone-900 dark:text-white">
-          Explore the Question Bank
+          {s.exploreTitle}
         </h1>
         <p className="mt-1 text-sm text-stone-600 dark:text-slate-400">
-          Search across all {meta.totalQuestions.toLocaleString()} Scripture-verified questions by keyword, book, or verse reference.
+          {s.exploreSub(meta.totalQuestions)}
         </p>
       </div>
 
-      {/* Controls */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -67,7 +69,7 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
               setQuery(e.target.value)
               setPage(0)
             }}
-            placeholder="Search questions, answers, or references (e.g. Joshua 8, Naaman, parable)..."
+            placeholder={s.explorePlaceholder}
             className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2 pl-9 pr-8 text-sm outline-none focus:border-amber-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           {query && (
@@ -92,11 +94,11 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
           }}
           className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-700 outline-none focus:border-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
-          <option value={-1}>All 66 Books + General</option>
-          <option value={0}>General Bible Trivia</option>
+          <option value={-1}>{s.allBooksGeneral}</option>
+          <option value={0}>{s.generalTrivia}</option>
           {meta.books.map((b) => (
             <option key={b.id} value={b.id}>
-              {b.name} ({b.count})
+              {getBookName(b, lang)} ({b.count})
             </option>
           ))}
         </select>
@@ -109,10 +111,10 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
           }}
           className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-700 outline-none focus:border-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
-          <option value={-1}>All Formats</option>
-          <option value={0}>Single Choice</option>
-          <option value={1}>Multi-Select</option>
-          <option value={2}>True / False</option>
+          <option value={-1}>{s.allFormats}</option>
+          <option value={0}>{s.singleChoice}</option>
+          <option value={1}>{s.multiSelect}</option>
+          <option value={2}>{s.trueFalse}</option>
         </select>
 
         <button
@@ -124,19 +126,21 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
           className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
           {showAllAnswers ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-          {showAllAnswers ? 'Hide Answers (Study)' : 'Show All Answers'}
+          {showAllAnswers ? s.hideAnswers : s.showAllAnswers}
         </button>
       </div>
 
       {!questions ? (
-        <div className="py-12 text-center text-sm text-stone-500">Loading question bank...</div>
+        <div className="py-12 text-center text-sm text-stone-500">{s.loadingBank}</div>
       ) : (
         <>
           <div className="flex items-center justify-between text-xs font-semibold text-stone-500 dark:text-slate-400">
             <span>
-              Showing {filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1}–
-              {Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of{' '}
-              {filtered.length.toLocaleString()} matches
+              {s.showingRange(
+                filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1,
+                Math.min((safePage + 1) * PAGE_SIZE, filtered.length),
+                filtered.length
+              )}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -145,18 +149,16 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 className="rounded-lg border border-stone-200 px-3 py-1 disabled:opacity-40 dark:border-slate-700"
               >
-                Prev
+                {s.prev}
               </button>
-              <span>
-                Page {safePage + 1} / {totalPages}
-              </span>
+              <span>{s.pageOf(safePage + 1, totalPages)}</span>
               <button
                 type="button"
                 disabled={safePage >= totalPages - 1}
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 className="rounded-lg border border-stone-200 px-3 py-1 disabled:opacity-40 dark:border-slate-700"
               >
-                Next
+                {s.next}
               </button>
             </div>
           </div>
@@ -176,7 +178,7 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
                     <div className="flex items-center gap-1.5">
                       {item.t === 1 && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                          Multi
+                          {s.multiBadge}
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-slate-800 dark:text-amber-300">
@@ -210,7 +212,7 @@ export function ExploreView({ meta, questions }: ExploreViewProps) {
                       onClick={() => toggleReveal(item.i)}
                       className="mt-3 text-xs font-bold text-amber-700 hover:underline dark:text-amber-400"
                     >
-                      {revealed ? 'Hide Answer & Verse' : 'Reveal Answer & ESV Verse'}
+                      {revealed ? s.hideAnswerVerse : s.revealAnswerVerse}
                     </button>
                   )}
 

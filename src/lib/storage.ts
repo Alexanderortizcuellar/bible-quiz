@@ -1,4 +1,4 @@
-import type { AnsweredItem, PlayerStats, SessionRecord } from '../types'
+import type { AnsweredItem, Language, PlayerStats, SessionRecord } from '../types'
 
 const STATS_KEY = 'scripture_quest_stats_v1'
 const PREFS_KEY = 'scripture_quest_prefs_v1'
@@ -6,6 +6,7 @@ const PREFS_KEY = 'scripture_quest_prefs_v1'
 export interface UserPrefs {
   theme: 'light' | 'dark'
   soundEnabled: boolean
+  lang: Language
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -18,6 +19,13 @@ const DEFAULT_STATS: PlayerStats = {
   history: [],
 }
 
+function detectBrowserLang(): Language {
+  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es')) {
+    return 'es'
+  }
+  return 'en'
+}
+
 export function loadPrefs(): UserPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
@@ -26,6 +34,7 @@ export function loadPrefs(): UserPrefs {
       return {
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
         soundEnabled: parsed.soundEnabled !== false,
+        lang: parsed.lang === 'es' || parsed.lang === 'en' ? parsed.lang : detectBrowserLang(),
       }
     }
   } catch {
@@ -34,7 +43,7 @@ export function loadPrefs(): UserPrefs {
   const prefersDark =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-color-scheme: dark)').matches
-  return { theme: prefersDark ? 'dark' : 'light', soundEnabled: true }
+  return { theme: prefersDark ? 'dark' : 'light', soundEnabled: true, lang: detectBrowserLang() }
 }
 
 export function savePrefs(prefs: UserPrefs): void {

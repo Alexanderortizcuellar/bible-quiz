@@ -1,11 +1,17 @@
+export type Language = 'en' | 'es'
+
 export type QuestionTypeCode = 0 | 1 | 2 // 0=single_choice, 1=multi_select, 2=true_false
 
 export interface BookMeta {
   id: number
   short: string
   name: string
+  shortEs: string
+  nameEs: string
   testament: 'Old Testament' | 'New Testament'
+  testamentEs: string
   category: string
+  categoryEs: string
   color: string
   chapters: number
   count: number
@@ -13,6 +19,7 @@ export interface BookMeta {
 
 export interface CategoryMeta {
   name: string
+  nameEs: string
   count: number
 }
 
@@ -31,10 +38,10 @@ export interface CompactQuestion {
   o: string[] // options
   a: number[] // correct 0-based indices
   t: QuestionTypeCode // 0=single, 1=multi, 2=true_false
-  r: string // canonical quote ref (e.g. "Joshua 8:2" or "General")
+  r: string // canonical quote ref
   b: number // book_id (0 = General)
   c: number // chapter (0 = General)
-  v: string // ESV verse text
+  v: string // Bible verse text (ESV in EN, RVR1960 in ES)
 }
 
 export interface ShuffledQuestion {
@@ -59,10 +66,10 @@ export interface QuestionFilter {
 
 export interface SessionConfig {
   mode: GameMode
-  durationSec: number // for timed (e.g., 120, 240, 300)
-  maxMistakes: number // for survival (e.g., 1, 2, 3)
-  practiceCount: number // for practice (10, 20, 50, 0=endless)
-  autoAdvanceTimed: boolean // brief feedback then auto-advance in timed mode
+  durationSec: number
+  maxMistakes: number
+  practiceCount: number
+  autoAdvanceTimed: boolean
   filter: QuestionFilter
 }
 

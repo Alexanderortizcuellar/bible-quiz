@@ -15,12 +15,10 @@ export function filterQuestions(
   const bookSet = new Set(filter.bookIds)
 
   return all.filter((q) => {
-    // Question type filter
     if (q.t === 0 && !filter.includeSingle) return false
     if (q.t === 1 && !filter.includeMulti) return false
     if (q.t === 2 && !filter.includeTrueFalse) return false
 
-    // Scope filter
     if (filter.scope === 'all') return true
     if (filter.scope === 'old') return q.b >= 1 && q.b <= 39
     if (filter.scope === 'new') return q.b >= 40 && q.b <= 66
@@ -46,10 +44,6 @@ export function shuffleArray<T>(items: T[]): T[] {
   return arr
 }
 
-/**
- * Build a smart question queue that prioritizes unseen questions first,
- * then appends shuffled seen questions so sessions never run dry unexpectedly.
- */
 export function buildQuestionQueue(
   pool: CompactQuestion[],
   seenIds: Set<number>,
@@ -68,14 +62,13 @@ export function buildQuestionQueue(
 }
 
 /**
- * Shuffle options for a question (keeping True/False and Yes/No in canonical order!)
- * and remap correct answer indices accurately.
+ * Shuffle options for a question (keeping True/False, Yes/No, Verdadero/Falso, Sí/No
+ * in natural canonical order) and remap correct answer indices accurately.
  */
 export function prepareShuffledQuestion(q: CompactQuestion): ShuffledQuestion {
-  // Keep True/False and Yes/No in natural order (True first, Yes first)
   if (q.t === 2 && q.o.length === 2) {
     const first = q.o[0].toLowerCase()
-    if (first === 'false' || first === 'no') {
+    if (first === 'false' || first === 'no' || first === 'falso') {
       return {
         source: q,
         options: [q.o[1], q.o[0]],
@@ -123,37 +116,4 @@ export function getModeKey(config: SessionConfig): string {
   if (config.mode === 'timed') return `timed_${config.durationSec}`
   if (config.mode === 'survival') return `survival_${config.maxMistakes}`
   return `practice_${config.practiceCount}`
-}
-
-export function getModeLabel(config: SessionConfig): string {
-  if (config.mode === 'timed') {
-    const mins = config.durationSec / 60
-    return Number.isInteger(mins) ? `Timed ${mins}m` : `Timed ${config.durationSec}s`
-  }
-  if (config.mode === 'survival') {
-    return config.maxMistakes === 1
-      ? 'Sudden Death (1 life)'
-      : `Survival (${config.maxMistakes} lives)`
-  }
-  return config.practiceCount === 0 ? 'Practice (Endless)' : `Practice (${config.practiceCount} Qs)`
-}
-
-export function getScopeLabel(filter: QuestionFilter, bookMap: Map<number, BookMeta>): string {
-  if (filter.scope === 'all') return 'Whole Bible'
-  if (filter.scope === 'old') return 'Old Testament'
-  if (filter.scope === 'new') return 'New Testament'
-  if (filter.scope === 'category') {
-    if (filter.categories.length === 0) return 'Whole Bible'
-    if (filter.categories.length === 1) return filter.categories[0]
-    return `${filter.categories.length} Categories`
-  }
-  if (filter.scope === 'books') {
-    if (filter.bookIds.length === 0) return 'Whole Bible'
-    if (filter.bookIds.length === 1) return bookMap.get(filter.bookIds[0])?.name ?? '1 Book'
-    if (filter.bookIds.length <= 2) {
-      return filter.bookIds.map((id) => bookMap.get(id)?.short ?? '').join(', ')
-    }
-    return `${filter.bookIds.length} Books`
-  }
-  return 'Whole Bible'
 }

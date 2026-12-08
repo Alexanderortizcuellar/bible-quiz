@@ -6,13 +6,8 @@ import { SessionSummary } from './components/SessionSummary'
 import { StatsView } from './components/StatsView'
 import { ExploreView } from './components/ExploreView'
 import { loadMeta, loadQuestions } from './lib/dataLoader'
-import {
-  buildQuestionQueue,
-  filterQuestions,
-  getModeKey,
-  getModeLabel,
-  getScopeLabel,
-} from './lib/quizEngine'
+import { buildQuestionQueue, filterQuestions, getModeKey } from './lib/quizEngine'
+import { getModeLabelI18n, getScopeLabelI18n, STRINGS } from './lib/i18n'
 import {
   loadPrefs,
   loadStats,
@@ -27,6 +22,7 @@ import type {
   AnsweredItem,
   BookMeta,
   CompactQuestion,
+  Language,
   PlayerStats,
   QuizMeta,
   SessionConfig,
@@ -57,10 +53,11 @@ export default function App() {
   const [config, setConfig] = useState<SessionConfig>(DEFAULT_CONFIG)
 
   const [meta, setMeta] = useState<QuizMeta | null>(null)
-  const [questions, setQuestions] = useState<CompactQuestion[] | null>(null)
+  const [questionsByLang, setQuestionsByLang] = useState<
+    Partial<Record<Language, CompactQuestion[]>>
+  >({})
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  // Active gameplay state
   const [activeQueue, setActiveQueue] = useState<CompactQuestion[] | null>(null)
   const [sessionResult, setSessionResult] = useState<{
     record: SessionRecord
@@ -68,15 +65,21 @@ export default function App() {
     answered: AnsweredItem[]
   } | null>(null)
 
-  // Sync dark mode class on <html>
+  const lang = prefs.lang
+  const s = STRINGS[lang]
+  const questions = questionsByLang[lang] ?? null
+
+  // Sync dark mode class, document language, and title
   useEffect(() => {
     const root = document.documentElement
     if (prefs.theme === 'dark') root.classList.add('dark')
     else root.classList.remove('dark')
+    root.lang = prefs.lang
+    document.title = STRINGS[prefs.lang].pageTitle
     savePrefs(prefs)
   }, [prefs])
 
-  // Load meta immediately, then preload full question bank in background
+  // Load metadata once
   useEffect(() => {
     let alive = true
     loadMeta()
@@ -86,19 +89,28 @@ export default function App() {
       .catch((err) => {
         if (alive) setLoadError(String(err))
       })
-
-    loadQuestions()
-      .then((qs) => {
-        if (alive) setQuestions(qs)
-      })
-      .catch((err) => {
-        if (alive) setLoadError(String(err))
-      })
-
     return () => {
       alive = false
     }
   }, [])
+
+  // Lazy-load the active language's questions bundle (cached per language)
+  useEffect(() => {
+    if (questionsByLang[lang]) return
+    let alive = true
+    loadQuestions(lang)
+      .then((qs) => {
+        if (alive) {
+          setQuestionsByLang((prev) => ({ ...prev, [lang]: qs }))
+        }
+      })
+      .catch((err) => {
+        if (alive) setLoadError(String(err))
+      })
+    return () => {
+      alive = false
+    }
+  }, [lang, questionsByLang])
 
   const bookMap = useMemo(() => {
     const m = new Map<number, BookMeta>()
@@ -156,8 +168,8 @@ export default function App() {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         dateIso: new Date().toISOString(),
         mode: config.mode,
-        modeLabel: getModeLabel(config),
-        scopeLabel: getScopeLabel(config.filter, bookMap),
+        modeLabel: getModeLabelI18n(config, lang),
+        scopeLabel: getScopeLabelI18n(config.filter, bookMap, meta?.categories ?? [], lang),
         score,
         correct,
         wrong,
@@ -185,7 +197,7 @@ export default function App() {
       playFinish(prefs.soundEnabled, isPersonalBest)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [bookMap, config, prefs.soundEnabled, stats]
+    [bookMap, config, lang, meta?.categories, prefs.soundEnabled, stats]
   )
 
   const handlePracticeBook = useCallback(
@@ -214,6 +226,11 @@ export default function App() {
   return (
     <div className="bg-manuscript-glow flex min-h-screen flex-col text-stone-900 transition-colors dark:text-stone-100">
       <Navbar
+        lang={lang}
+        onLangChange={(nextLang) => {
+          setSessionResult(null)
+          setPrefs((p) => ({ ...p, lang: nextLang }))
+        }}
         activeTab={activeTab}
         onTabChange={(tab) => {
           setSessionResult(null)
@@ -233,19 +250,18 @@ export default function App() {
         {loadError ? (
           <div className="mx-auto max-w-lg px-4 py-16 text-center">
             <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-              <div className="font-display text-lg font-semibold">
-                Unable to load Bible question bank
-              </div>
+              <div className="font-display text-lg font-semibold">{s.loadErrorTitle}</div>
               <p className="mt-2 text-sm opacity-80">{loadError}</p>
             </div>
           </div>
         ) : !meta ? (
           <div className="flex flex-col items-center justify-center gap-3 py-24 text-stone-500 dark:text-slate-400">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-            <span className="text-sm font-medium">Opening Scripture Quest...</span>
+            <span className="text-sm font-medium">{s.openingApp}</span>
           </div>
         ) : isPlaying ? (
           <QuizArena
+            lang={lang}
             config={config}
             queue={activeQueue}
             bookMap={bookMap}
@@ -255,6 +271,7 @@ export default function App() {
           />
         ) : sessionResult ? (
           <SessionSummary
+            lang={lang}
             record={sessionResult.record}
             endReason={sessionResult.endReason}
             answered={sessionResult.answered}
@@ -263,6 +280,7 @@ export default function App() {
           />
         ) : activeTab === 'play' ? (
           <PlaySetup
+            lang={lang}
             meta={meta}
             bookMap={bookMap}
             config={config}
@@ -275,20 +293,21 @@ export default function App() {
           />
         ) : activeTab === 'stats' ? (
           <StatsView
+            lang={lang}
             meta={meta}
             stats={stats}
             onPracticeBook={handlePracticeBook}
-            onResetSeen={() => setStats((s) => resetSeenQuestions(s))}
+            onResetSeen={() => setStats((st) => resetSeenQuestions(st))}
             onResetAll={() => setStats(resetAllStats())}
           />
         ) : (
-          <ExploreView meta={meta} questions={questions} />
+          <ExploreView lang={lang} meta={meta} questions={questions} />
         )}
       </main>
 
       {!isPlaying && (
         <footer className="border-t border-stone-200/70 py-5 text-center text-xs text-stone-400 dark:border-slate-800/80 dark:text-slate-500">
-          Scripture Quest · {meta?.totalQuestions.toLocaleString() ?? '10,416'} ESV-verified questions across all 66 books · Static GitHub Pages ready
+          {s.footerText(meta?.totalQuestions ?? 10416)}
         </footer>
       )}
     </div>
